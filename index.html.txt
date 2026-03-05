@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mestre de Mecanografia</title>
+    <!-- Tailwind CSS per a estils ràpids i moderns -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons per a les icones de la interfície -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap');
+        
+        /* Fons fosc per defecte */
+        body {
+            font-family: 'JetBrains+Mono', monospace;
+            background-color: #0f172a;
+            color: #e2e8f0;
+            user-select: none;
+            overflow-x: hidden;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        .char {
+            display: inline-block;
+            border-bottom: 3px solid transparent;
+            transition: all 0.1s ease;
+            white-space: pre;
+            position: relative;
+            padding: 0 1px;
+        }
+
+        .char.current {
+            border-bottom-color: #38bdf8;
+            background-color: rgba(56, 189, 248, 0.2);
+            animation: blink 1s infinite;
+        }
+
+        .char.correct {
+            color: #4ade80;
+        }
+
+        .char.incorrect {
+            color: #f87171;
+            background-color: rgba(248, 113, 113, 0.3);
+        }
+
+        @keyframes blink {
+            50% { border-bottom-color: transparent; }
+        }
+
+        .stats-card {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        #text-container {
+            word-wrap: break-word;
+            word-break: break-all;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center p-4">
+
+    <div class="max-w-4xl w-full">
+        <!-- Capçalera i Estadístiques -->
+        <div class="flex justify-between items-end mb-8">
+            <div>
+                <h1 class="text-4xl font-bold text-sky-400 mb-2 flex items-center gap-3">
+                    <i data-lucide="keyboard" class="w-10 h-10"></i>
+                    MecaMaster
+                </h1>
+                <p id="level-display" class="text-slate-400 uppercase tracking-widest text-sm font-bold">Iniciant...</p>
+            </div>
+            <div class="text-right flex flex-col items-end">
+                <div class="flex items-center gap-2 text-white">
+                    <i data-lucide="timer" class="w-6 h-6 text-sky-400"></i>
+                    <div id="timer" class="text-3xl font-bold">00:00</div>
+                </div>
+                <div id="wpm" class="text-xs text-slate-400 font-bold tracking-tighter">0 PARAULES/MIN</div>
+            </div>
+        </div>
+
+        <!-- Guia de Posició de Dits (Només Nivell 1) -->
+        <div id="tutorial-panel" class="hidden stats-card rounded-2xl p-6 mb-6 border-sky-500/30">
+            <h3 class="text-sky-400 font-bold mb-3 flex items-center text-lg">
+                <i data-lucide="info" class="mr-2 w-5 h-5"></i> Com col·locar les mans:
+            </h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm leading-relaxed">
+                <div class="bg-slate-800/50 p-4 rounded-xl border border-slate-700">
+                    <p class="font-bold text-pink-400 mb-2 border-b border-pink-400/20 pb-1">Mà Esquerra:</p>
+                    <ul class="space-y-1 text-slate-300">
+                        <li>Meñique: <span class="text-white font-bold">A</span>, Anular: <span class="text-white font-bold">S</span></li>
+                        <li>Corazón: <span class="text-white font-bold">D</span>, Índice: <span class="text-white font-bold">F</span></li>
+                    </ul>
+                </div>
+                <div class="bg-slate-800/50 p-4 rounded-xl border border-slate-700">
+                    <p class="font-bold text-green-400 mb-2 border-b border-green-400/20 pb-1">Mà Dreta:</p>
+                    <ul class="space-y-1 text-slate-300">
+                        <li>Índice: <span class="text-white font-bold">J</span>, Corazón: <span class="text-white font-bold">K</span></li>
+                        <li>Anular: <span class="text-white font-bold">L</span>, Meñique: <span class="text-white font-bold">Ñ/;</span></li>
+                    </ul>
+                </div>
+            </div>
+            <button onclick="closeTutorial()" class="w-full mt-4 bg-sky-600 hover:bg-sky-500 text-white font-bold py-2 rounded-lg transition-all shadow-lg">
+                Comença a practicar
+            </button>
+        </div>
+
+        <!-- Àrea de Text -->
+        <div class="stats-card rounded-2xl p-10 mb-8 shadow-2xl relative overflow-hidden min-h-[200px] flex items-center justify-center border-2 border-transparent transition-all">
+            <div id="text-container" class="text-3xl leading-relaxed outline-none text-center w-full">
+                <!-- Text generat -->
+            </div>
+            
+            <!-- Pantalla de Nivell Completat -->
+            <div id="success-overlay" class="hidden absolute inset-0 bg-slate-900/95 flex flex-col items-center justify-center text-center p-6 z-10">
+                <div class="bg-green-500/20 p-4 rounded-full mb-4">
+                    <i data-lucide="party-popper" class="w-12 h-12 text-green-400"></i>
+                </div>
+                <h2 class="text-4xl font-bold text-green-400 mb-2">Nivell Completat!</h2>
+                <p id="final-stats" class="text-xl mb-8 text-slate-300"></p>
+                <button onclick="nextLevel()" class="bg-sky-500 hover:bg-sky-400 text-white font-bold py-3 px-10 rounded-full transition-all transform hover:scale-105 shadow-xl shadow-sky-500/20 flex items-center gap-2">
+                    Següent Nivell <i data-lucide="arrow-right" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="text-center">
+            <p class="text-slate-500 text-sm flex items-center justify-center gap-2">
+                <i data-lucide="mouse-pointer-2" class="w-4 h-4"></i> Si no pots escriure, fes clic aquí.
+            </p>
+        </div>
+    </div>
+
+    <script>
+        const levels = [
+            { id: 1, title: "Fila Guía Básica", content: "asdf jkl; asdf jkl; asdf jkl;" },
+            { id: 2, title: "Fila Guía Avançada", content: "fj as kld fsa jkl fdsa jk fds jkl" },
+            { id: 3, title: "Fila Superior", content: "quer tyui op qwer tyui op qwer tyui" },
+            { id: 4, title: "Frases Curtes", content: "la casa de fusta es vermella i gran" },
+            { id: 5, title: "Fila Inferior", content: "zxcv bnm, zxcv bnm, zxcv bnm," },
+            { id: 6, title: "Alfabet Complet", content: "el veloç ratpenat hindu menjava feliç card i kiwi" },
+            { id: 7, title: "Habilitat Digital", content: "Mecanografiar es una habilitat essencial en el mon digital modern." },
+            { id: 8, title: "Majúscules", content: "La constancia es mes important que la velocitat al principi." },
+            { id: 9, title: "Literatura", content: "En un lloc de la Manxa, de quin nom no vull recordar-me." },
+            { id: 10, title: "Prova Final", content: "Has dominat el teclat amb exit. Enhorabona mestre del teclat." }
+        ];
+
+        let currentLevelIndex = 0;
+        let charIndex = 0;
+        let startTime = null;
+        let timerInterval = null;
+        let isActive = false;
+        let mistakes = 0;
+
+        const textContainer = document.getElementById('text-container');
+        const levelDisplay = document.getElementById('level-display');
+        const timerDisplay = document.getElementById('timer');
+        const wpmDisplay = document.getElementById('wpm');
+        const successOverlay = document.getElementById('success-overlay');
+        const finalStats = document.getElementById('final-stats');
+        const tutorialPanel = document.getElementById('tutorial-panel');
+
+        function initIcons() {
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function initLevel() {
+            const level = levels[currentLevelIndex];
+            levelDisplay.innerText = `Nivell ${level.id}: ${level.title}`;
+            textContainer.innerHTML = '';
+            charIndex = 0;
+            mistakes = 0;
+            isActive = false;
+            if (timerInterval) clearInterval(timerInterval);
+            timerDisplay.innerText = '00:00';
+            wpmDisplay.innerText = '0 PARAULES/MIN';
+            successOverlay.classList.add('hidden');
+
+            if (level.id === 1) {
+                tutorialPanel.classList.remove('hidden');
+            } else {
+                tutorialPanel.classList.add('hidden');
+            }
+
+            level.content.split('').forEach(char => {
+                const span = document.createElement('span');
+                span.innerText = char;
+                span.classList.add('char');
+                textContainer.appendChild(span);
+            });
+
+            updateCursor();
+            initIcons();
+        }
+
+        function closeTutorial() {
+            tutorialPanel.classList.add('hidden');
+        }
+
+        function updateCursor() {
+            const chars = textContainer.querySelectorAll('.char');
+            chars.forEach((c, idx) => {
+                c.classList.toggle('current', idx === charIndex);
+            });
+        }
+
+        function startTimer() {
+            if (isActive) return;
+            startTime = Date.now();
+            isActive = true;
+            timerInterval = setInterval(() => {
+                const elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+                const mins = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0');
+                const secs = String(elapsedSeconds % 60).padStart(2, '0');
+                timerDisplay.innerText = `${mins}:${secs}`;
+                
+                const words = (charIndex / 5);
+                const minutes = elapsedSeconds / 60;
+                if (minutes > 0) {
+                    const wpm = Math.round(words / minutes);
+                    wpmDisplay.innerText = `${wpm} PARAULES/MIN`;
+                }
+            }, 1000);
+        }
+
+        function handleKeyDown(e) {
+            // No fer res si el tutorial o l'èxit estan actius
+            if (!tutorialPanel.classList.contains('hidden') || !successOverlay.classList.contains('hidden')) return;
+            
+            // Ignorar tecles de funció/sistema
+            if (e.key.length > 1 && e.key !== ' ' && e.key !== 'Dead') return;
+            if (e.ctrlKey || e.altKey || e.metaKey) return;
+
+            if (e.key === ' ') e.preventDefault();
+            if (!isActive) startTimer();
+
+            const chars = textContainer.querySelectorAll('.char');
+            const targetChar = levels[currentLevelIndex].content[charIndex];
+
+            // Comprovar encert
+            if (e.key === targetChar) {
+                chars[charIndex].classList.remove('incorrect');
+                chars[charIndex].classList.add('correct');
+                charIndex++;
+                
+                if (charIndex === chars.length) {
+                    completeLevel();
+                }
+            } else {
+                // Error: Marcar i bloquejar
+                chars[charIndex].classList.add('incorrect');
+                mistakes++;
+            }
+            
+            updateCursor();
+        }
+
+        function completeLevel() {
+            isActive = false;
+            clearInterval(timerInterval);
+            const timeTaken = timerDisplay.innerText;
+            const wpm = wpmDisplay.innerText;
+            
+            successOverlay.classList.remove('hidden');
+            finalStats.innerHTML = `Temps: <span class="text-white">${timeTaken}</span> | Velocitat: <span class="text-white">${wpm}</span><br>Errors: ${mistakes}`;
+            initIcons();
+        }
+
+        function nextLevel() {
+            currentLevelIndex++;
+            if (currentLevelIndex >= levels.length) {
+                currentLevelIndex = 0;
+                alert("Felicitats! Has acabat tot el curs.");
+            }
+            initLevel();
+        }
+
+        // EventListeners
+        window.addEventListener('keydown', handleKeyDown);
+        document.body.addEventListener('mousedown', () => {
+            // Força el focus al body per detectar tecles
+            document.body.focus();
+        });
+
+        window.onload = initLevel;
+    </script>
+</body>
+</html>
